@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>VR Gorilla Tag‑Inspired Game</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/vrbutton@1.2.3/build/vrbutton.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: Arial, sans-serif; }
+    #info {
+      position: absolute; top: 10px; left: 10px;
+      color: white; background: rgba(0,0,0,0.5); padding: 10px;
+    }
+  </style>
+</head>
+<body>
+<div id="info">VR Gorilla Tag‑Inspired Game<br>Use WASD to move, Mouse to look. Press 'M' to toggle monster view.</div>
+<script>
+// VR detection
+new VRButton({ url: 'https://vrbutton.com/quest' }).mount();
+
+// Scene setup
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Floor
+const floorGeo = new THREE.PlaneGeometry(50, 50);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.1;
+scene.add(floor);
+
+// Player model (simple capsule)
+const playerGeo = new THREE.CapsuleGeometry(0.5, 1.5, 4, 8);
+const playerMat = new THREE.MeshStandardMaterial({ color: 0x00FF00 });
+const player = new THREE.Mesh(playerGeo, playerMat);
+player.position.set(0, 0.75, 0);
+scene.add(player);
+
+// Monster model (simple red cube)
+const monsterGeo = new THREE.BoxGeometry(1, 1, 1);
+const monsterMat = new THREE.MeshStandardMaterial({ color: 0xFF0000 });
+const monster = new THREE.Mesh(monsterGeo, monsterMat);
+monster.position.set(5, 0.5, 5);
+scene.add(monster);
+
+// Movement
+const keys = { w: false, a: false, s: false, d: false };
+let monsterView = false;
+
+function onKeyDown(e) { keys[e.key.toLowerCase()] = true; }
+function onKeyUp(e) { keys[e.key.toLowerCase()] = false; }
+document.addEventListener('keydown', onKeyDown);
+document.addEventListener('keyup', onKeyUp);
+
+// Simple AI for monster
+function updateMonster() {
+  if (monsterView) {
+    monster.position.set(0, 0.5, 0); // switch to player view
+  } else {
+    // Move toward player
+    const dir = new THREE.Vector3().subVectors(player.position, monster.position).normalize();
+    monster.position.add(dir.multiplyScalar(0.05));
+  }
+}
+
+// Game loop
+function animate() {
+  requestAnimationFrame(animate);
+  updateMonster();
+
+  // Player movement
+  const speed = 0.1;
+  const moveDir = new THREE.Vector3();
+  if (keys.w) moveDir.z -= 1;
+  if (keys.s) moveDir.z += 1;
+  if (keys.a) moveDir.x -= 1;
+  if (keys.d) moveDir.x += 1;
+  if (moveDir.length() > 0) moveDir.normalize();
+  player.position.add(moveDir.multiplyScalar(speed));
+
+  // Camera follows player [^1^] [^2^]
